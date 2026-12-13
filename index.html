@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>再一次就好</title>
+<style>
+:root{color-scheme:dark;--bg:#14181a;--ink:#e8ebe6;--dim:#8d9a98;--red:#d9736c;--green:#86c5a6}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:18px/1.9 "Noto Serif TC",serif;user-select:none;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#app{max-width:620px;height:100%;margin:auto;display:flex;flex-direction:column;padding:16px 22px;cursor:pointer}
+.bar{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dim)}
+.bar i{flex:1;height:5px;background:#2a3234}
+.bar b{display:block;height:100%;width:0;transition:width .6s}
+#scene{color:var(--dim);font-size:14px;margin-top:20px}
+#text{flex:1;display:flex;flex-direction:column;justify-content:center;white-space:pre-line;overflow:auto}
+#opts button{display:block;width:100%;margin-top:12px;padding:15px 16px;background:#1f2628;color:var(--ink);border:1px solid #3b4648;font:inherit;text-align:left;cursor:pointer}
+#opts button:disabled{opacity:.3;text-decoration:line-through}
+#hint{text-align:center;color:var(--dim);font-size:13px;height:28px;margin-top:8px}
+.lid{position:fixed;left:-20%;width:140%;height:56%;background:#000;z-index:5;pointer-events:none;transition:transform .7s ease-in-out;box-shadow:0 0 40px 20px #000}
+#up{top:0;border-radius:0 0 50% 50%/0 0 30% 30%}
+#down{bottom:0;border-radius:50% 50% 0 0/30% 30% 0 0}
+body.open #up{transform:translateY(-112%)}
+body.open #down{transform:translateY(112%)}
+#dark{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px #5a1412;opacity:0;transition:opacity .8s}
+#report{display:none;height:100%;overflow:auto;padding:20px 12px;user-select:text}
+.paper{max-width:620px;margin:auto;background:#eee9da;color:#2e302b;padding:26px 20px;border-top:14px solid #8a6a45}
+.paper h1{font-size:21px;line-height:1.5}
+.paper h2{font-size:17px;margin:26px 0 8px;color:#236b68}
+.stamp{display:inline-block;color:#a8423c;border:2px solid;padding:0 8px;font-size:13px;transform:rotate(-3deg)}
+.row{display:flex;gap:10px;align-items:center;font-size:14px}
+.row span{width:92px}
+.row i{flex:1;height:10px;background:#d6d0bd}
+.row b{display:block;height:100%;background:#a8423c}
+.note{padding:12px;margin-top:12px;background:#f0cfc8}
+.note.g{background:#d3e5cc}
+.paper ol{font-size:14px;padding-left:22px}
+.paper button{margin-top:28px;width:100%;padding:12px;background:none;border:3px double #a8423c;color:#a8423c;font:inherit}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="dark"></div>
+<div class="lid" id="up"></div><div class="lid" id="down"></div>
+<div id="app">
+<div class="bar">病識感<i><b id="ins" style="background:var(--green)"></b></i></div>
+<div id="scene"></div>
+<div id="text" aria-live="polite"></div>
+<div id="opts"></div>
+<div id="hint"></div>
+<div class="bar">不適感<i><b id="dis" style="background:var(--red)"></b></i></div>
+</div>
+<div id="report"></div>
+<script>
+// 依劇本：只有第二章強制離開。若其他章節滿格也要只能選降低不適感的選項，改成 true
+const BLUE_LOCK=false;
+const $=id=>document.getElementById(id);
+let d,plus,minus,log,peak,ch,tap=null;
+const insight=()=>Math.max(0,Math.min(100,10+16*plus-5*minus));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function paint(){
+  $('dis').style.width=d*25+'%';$('ins').style.width=insight()+'%';$('dark').style.opacity=d/5;
+}
+function change(t){
+  if(t==='+')d=Math.min(4,d+1);else if(t==='-')d=Math.max(0,d-1);else d=0;
+  peak[ch]=Math.max(peak[ch],d);paint();
+}
+// | 分頁，{+} {-} {0} 為該頁的不適感變化
+async function say(s){
+  for(const p of s.split('|')){
+    (p.match(/\{[+\-0]\}/g)||[]).forEach(m=>change(m[1]));
+    $('text').textContent=p.replace(/\{.\}/g,'');$('hint').textContent='點任意處繼續';
+    await wait(300);
+    await new Promise(r=>tap=r);
+  }
+}
+$('app').onclick=()=>{if(tap){const r=tap;tap=null;r()}};
+document.onkeydown=e=>{if(tap&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('app').onclick()}};
+// 選項：[標籤, 後續文字, 是否為求安心行為(1/0)]
+async function ask(list,free){
+  $('hint').textContent='';
+  const lock=BLUE_LOCK&&!free&&d>=4&&list.some(o=>/\{[-0]\}/.test(o[1]));
+  const i=await new Promise(res=>list.forEach((o,i)=>{
+    const b=document.createElement('button');b.textContent=o[0];b.disabled=true;
+    b.onclick=e=>{e.stopPropagation();$('opts').innerHTML='';res(i)};
+    $('opts').append(b);
+    setTimeout(()=>b.disabled=lock&&!/\{[-0]\}/.test(o[1]),450);
+  }));
+  const o=list[i],item={t:o[0],c:o[2]};log.push(item);
+  if(o[1])await say(o[1]);
+  item.d=d;return i;
+}
+async function judge(intro,a,b){
+  if(intro)await say(intro);
+  $('text').textContent='此刻，你怎麼想？';
+  const list=[a,b],i=await ask(list.map(x=>[x[0],'']),true);
+  list[i][1]>0?plus++:minus++;paint();
+  if(list[i][2])await say(list[i][2]);
+}
+async function scene(title,chapter){
+  document.body.classList.remove('open');await wait(750);
+  ch=chapter;peak[ch]=Math.max(peak[ch],d);$('scene').textContent=title;$('text').textContent='';
+  document.body.classList.add('open');await wait(500);
+}
+
+async function play(){
+d=0;plus=0;minus=0;log=[];peak=[0,0,0,0];ch=0;paint();
+$('report').style.display='none';$('app').style.display='flex';$('scene').textContent='';$('text').textContent='再一次就好';
+document.body.classList.add('open');
+await ask([['閉上眼，開始','']],true);log=[];
+
+await scene('起床後的早餐',0);
+await say('早上起床，刷完牙洗完臉走進餐廳，看到早餐的水果放在餐盤裡。|看著盤子，心裡想：\n不知道已經放了多久，盤子上有多少灰塵和細菌……');
+await ask([['好餓喔，先吃一口看看','有沒有吃到灰塵啊？感覺口感怪怪的……{+}',0],
+ ['那就先洗一下','好了，感覺可以吃了{-}|（咬一口）果然還是要洗過才行|（吃完，看向下一顆）嗯……這些也該洗一洗吧？',1]]);
+if(await ask([['雖然很想洗，但還是先吃好了','喉嚨感覺癢癢的，不會真的要因為一顆水果生病了吧{+}',0],
+ ['還是拿去洗一下好了（端起所有水果）','家人：「剛剛我已經洗過了不是嗎？沒必要這樣吧？」|「我覺得再洗一下比較保險，要是大家生病了怎麼辦？」{-}|（一個一個仔細洗乾淨）|剛剛洗的時候好像碰到了水龍頭，要不要再拿去洗呢？',1]])===1)
+ await ask([['不管，直接吃','雖然心裡還是有點擔心，但還是吃下去吧|（吃完）\n嗚，總感覺胃開始不舒服了……{+}',0],
+  ['拿去洗','（洗了二十幾秒，只差沒打算拿泡泡搓）好了，這下終於能吃了！{0}',1]]);
+await judge('好了要遲到了，趕緊準備準備吧，吃完飯還要再刷一次牙才行',
+ ['我只是很愛乾淨，沒什麼大不了的',-1],['不知道剛剛為甚麼我會這樣，浪費了好多時間，我是不是怎麼了…？',1]);
+
+await scene('吃完早餐的廁所盥洗',0);
+await say('吃完早餐，走向廁所，刷牙一次。|盯著鏡子裡的自己，好像還有哪裡沒刷到');
+const face='不過臉上好像也有沒洗乾淨的地方，滑滑的。';
+let toFace=true;
+if(await ask([['不管，走出廁所','舌頭在嘴巴裡攪動，隱約地感覺有個小東西在滾動{+}',0],
+ ['再刷一次，轉身','（張開嘴仔細地看）嗯，完美！{-}|'+face,1]])===0)
+ toFace=await ask([['準備出門','還是好想再刷一次，但快遲到了…{+}',0],['還是再檢查牙齒一次好了','感覺清爽多了{-}|'+face,1]])===1;
+if(toFace&&await ask([['不管，離開廁所','雖然還是有點擔心，但還是趕快出門吧|隨手拿紙巾擦了一下，然而滑膩感沒有消失{+}',0],
+ ['回頭再洗一次，洗完，轉身','鼻子和臉頰終於好多了{-}|不過是真的洗乾淨了嗎？耳朵旁是不是沒沖到？',1]])===1)
+ await ask([['再回頭檢查一次','再洗一次臉，這次特地花時間好好照了鏡子|終於（嘆一口氣）{-}|趕快出門吧，已經遲到了',1],
+  ['不管，離開廁所','要遲到了，先走吧|不過，還是有點擔心沒洗乾淨的話會不會被看到……{+}',0]]);
+await judge('要遲到了，一路在路上奔跑著，汗水感覺超級不舒服，前面的清潔和檢查都白做了',
+ ['我竟然因為這樣遲到了，是不是太過誇張了…',1],['不不不，為了避免生病，這樣做才是最安全的',-1]);
+
+await scene('到學校教室上課',1);
+await say('到學校，教室裡開始上課|看到只剩一個空位，都沒有人選的話，座位一定充滿了很多細菌跟髒汙吧？|那就要拿出酒精與濕紙巾開始擦拭|不過擦了很久，好像還沒有完全擦乾淨…');
+const sit=['好髒啊……（沒有在聽老師上課）','好髒啊……開始覺得屁股彷彿有東西卡著一樣','好髒啊……感覺好不舒服\n就像是污染擴散開來了一樣，有種無法忽視的癢在碰觸椅子的地方擴散','好髒啊……\n不適感遍及全身，手開始忍不住發抖。'];
+const wipe=[['再擦一次','老師看到後，說：「同學趕快坐下囉」|老師的目光讓人好緊張{+}|但這椅子我坐不下去！'],
+ ['可是桌椅還沒擦乾淨，繼續擦','身旁熟識的同學小聲說：「欸欸趕快坐下啦，老師在盯了！」{+}'],
+ ['假意坐下，懸空著繼續擦椅子','全班同學都在看著我了，有人竊竊私語說：「會不會太龜毛了一點啊」{+}']];
+const leave=['受不了了，乾脆離開教室吧','終於不會見到那張永遠擦不乾淨的桌椅和其他人的目光了{0}',2];
+for(let r=0;r<4;r++){
+  const s=[r?'不管了，趕快坐著':'看到老師已經開始上課了，趕快坐下',sit[Math.min(d,3)]+'{+}',0];
+  const i=await ask([s,r<3?[...wipe[r],1]:leave],true);
+  if(r===3&&i===1)break;
+  if(d>=4||r===3){$('text').textContent='……';await ask([leave],true);break}
+  await say('即使做出了決定，然而不到一分鐘，就再一次陷入了糾結');
+}
+await judge('',['想好好上課卻沒辦法，其實坐下也沒關係的吧？我是不是需要協助？',1],['大家都不知道學校的椅子很髒嗎？我這樣擦才沒毛病',-1]);
+
+await scene('中午在學校食堂吃自助餐',1);
+await say('中午時間到了，與約好的朋友在學校食堂吃飯|排隊夾自助餐的菜，按照往常的習慣，把菜分種類、大小整齊排列在餐盤裡，不能有一點混亂|排在後方的同學：「同學，可以夾快一點嗎？」\n回頭看，已經排了好多人…');
+const left='朋友：「我下午還有課，先走了喔」\n留你一人在食堂繼續吃飯';
+await ask([['「啊，好。」趕快隨意夾一夾離開隊伍','然而一路上，盤子上的雜亂都讓人越看越刺眼{+}|回到位置上後，再一一的把菜擺整齊|擺好開始吃的時候，朋友已經快要吃完了|'+left,1],
+ ['可是我沒辦法不排整齊…，仍然慢慢夾','排在後方的同學：「沒聽懂人話嗎？！」|和他起了爭執，最後你們被食堂的阿姨趕走了|雖然很生氣，但是看著井然有序的肉，嗯，值得了{-}|回到位置上後，朋友已經快要吃完了|'+left,1]]);
+await judge('原本想聊的話題，一句都沒聊到{+}|有點寂寞啊。',['再這樣下去，下次同學會不會願意跟我吃飯了呢？',1],['我這樣子應該只是比較龜毛，同學也沒多說甚麼，沒事的',-1]);
+
+await scene('趕著騎車去打工',2);
+await say('下午要騎車到飲料店打工，剛好在轉彎的時候看到一個阿伯離得很近，經過他時車子明顯晃了一下。|我剛剛……是不是有撞到那個阿伯啊？|（回頭）沒有看到阿伯，但因為是在轉角處，附近也沒人，不過不能確定阿伯是不是剛好被遮住了');
+const sure='回去確認總是比較保險，否則阿伯出了甚麼狀況就不好了，我這樣也會變肇事者啊';
+const gone='是自己多想了吧{-}|（喃喃自語）不過，還是那個阿伯有人陪他去就醫了？';
+if(await ask([['回去檢查',sure+'|（回到轉角沒有看到剛剛那個阿伯）|'+gone+'|總之還是先去上班吧。',1],
+ ['不回去','應該沒有吧，真的撞到的話車子的搖晃不會那麼輕|（繼續騎）但覺得剛剛車真的晃了一下，真的沒有問題嗎，好擔心啊{+}',0]])===1)
+ await ask([['還是回去看看好了',sure+'|（轉彎，回到轉角沒有看到剛剛那個阿伯）|'+gone+'|（看了下錶）完了要遲到了啦！！！！|大腦暫時忘記了剛剛的事，畢竟現在還是不要遲到最重要。',1],
+  ['不回去','不要再亂想了啦，再不快一點就要遲到了|騎車路上還是一直回想，沒撞到那個阿伯也可能被我嚇到啊|因為一路一直想，反而真的差點在騎直線時也撞到人了，道歉花了很多時間{+}',0]]);
+await judge('快要到店時，還是忍不住問自己，剛剛的猶豫，真的值得嗎？',
+ ['沒有人受傷比較重要，回去確認還是相對負責任的選擇',-1],['剛剛一路上都在想這件事，我這種個性還是要改掉比較好，造成自己困擾，但腦袋就停不下來',1]);
+
+await scene('手忙腳亂的打工日',2);
+await say('（到了店裡，今天的訂單特別地多，從打完卡後開始的三小時內你的手就沒有停過）|訂單也太多了！！！\n就算有活動也不至於吧？？？|（接電話）您好，今天要點什麼？20杯阿華田加珍波椰嗎？那這邊……|（放下電話，非常崩潰）20杯是什麼鬼啊？？？？？|話說，我剛剛那些飲料真的有給對人吧，大單的杯數和吸管應該也是正確的吧？開始記不清自己做了--|（迅速抬頭，微笑）864號您的飲料好了哦！（給出一杯新的飲料）|（客人一離開，笑容迅速消失）以今天的訂單量來看，如果出錯絕對完蛋了！！！！');
+await ask([['多檢查幾次','那麼，當然要多檢查一下啊（每一杯交出去之前都確認好幾遍）|店長：你怎麼動作那麼慢，是在幹嘛\n是！非常抱歉！|下一杯看了一眼就交出去了|客人走出了幾步，好擔心我有沒有給錯|（衝出去）不好意思，請問我剛剛給你的是XXXXX飲料嗎|客人：嗯嗯對，怎麼了嗎|沒有沒有，今天單特別多我怕搞錯了而已，不好意思|客人：（皺了皺眉）喔……|呼，至少沒出錯{-}|店長：又有電話了，先接起來！\n是！！！（回到櫃檯）',1],
+ ['不，已經沒有時間了','20杯阿華田+珍波椰耶？？？在已經還有幾十杯飲料要做的情況下？\n怎麼可能有空檢查啊啊啊啊啊！！！！|總之，加速！|（然而十分鐘後）|客人：嗯，我點的應該是半糖少冰啊？怎麼是全糖？|非常對不起！我拿錯另一位客人的了！|出錯了……果然還是該檢查一下……{+}',0]]);
+await judge('宛如戰爭一般的八小時後，終於下班了。|其他同事一邊抱怨著今天的忙碌一邊說笑著就走了。|但是果然還是很擔心今天是否有出錯。',
+ ['真的希望沒有出錯啊，不然被留負評就慘了。',-1,'（打開手機）社群媒體也沒看到誰有發抱怨文，上threads也沒看到有人留言，應該沒事吧……|之後，一定要避免出錯的可能性。'],
+ ['為什麼其他同事都看著很輕鬆，只有我一個人在擔心？',1,'感覺好像都只有我在瞎緊張啊？']);
+
+await scene('一天的結尾',3);
+await say('下班回到家倒在沙發上放空，開始回想今天的各種狀況，覺得自己怎麼那麼愛亂擔心這個擔心那個。|畫面在腦袋不斷重複播放，又煩又累卻又無法停下來。這時聽到家人叫你來吃晚餐。|媽媽：今天怎麼了，臉色不太好。');
+await ask([['說','就…（說出自己今天發生的事）|媽媽：你不要想那麼多啦，那麼緊張幹嘛\n我很努力不要去想了|爸爸（已經坐在餐廳）：有時間想那個不如拿去做一些對你人生有幫助的事，太閒就會亂想啦|就已經很煩了還要被你唸，又不是我說不要想就真的可以停下來，只會在那邊出一張嘴說教，不懂就閉嘴啦。我不吃了，不用幫我留。（進房間甩門）{+}|媽媽：這孩子，真的是……'],
+ ['不說','沒有啦，今天打工有點累而已|媽媽：好啦，那就等一下自己早點休息|嗯，謝謝媽媽（走去吃飯）{-}']]);
+await say('晚上十點了，是屬於自己的時間\n在社群軟體上看到一篇文|「我原本以為自己只是比較龜毛而已，沒想到去看醫生確診強迫症。」|留言A: 現在是隨隨便便都有病嗎，喜歡把東西用得整齊、愛乾淨就有病，會不會太誇張\n留言B: 我朋友每次說我是不是強迫症我都把它看成一種肯定，我是不是也該去掛號|留言C: 不要想那麼多就不會確診，自己造成的\n留言D: 看到有些貼文根本不到強迫症的程度卻很愛講，每次滑到都很不爽\n留言E: @留言D 那麼敏感去用舒酸定洗澡|留言F: 自己太神經質\n留言G: 我家人就有，真的不是愛乾淨而已，很辛苦|有些留言怎麼可以把事情講的那麼簡單啊，而且疾病的討論不是應該更謹慎嗎？{+}');
+await judge('',['覺得應該繼續看看留言，知道其他人怎麼想',1,'不過，我這樣究竟是正常還是不正常呢？|如果正常的話，繼續下去也沒關係？\n可是好累啊|如果不正常的話，我又能做什麼？'],
+ ['覺得問號，關掉吧',-1,'這樣就有強迫症，這個症狀還好吧，好好笑，這樣我也能說我有病啊']);
+if(plus>=6){
+  await scene('心理諮商室',3);
+  // 諮商室台詞為草稿，請編劇確認
+  await say('幾天後，你坐在一間燈光溫暖的房間裡。|心理師微微傾身，點了點頭：「願意走進來，並不容易。」|「那些停不下來的念頭，讓你很累吧。這不是你個性不好，也不是你太閒。」|她把桌上的面紙盒輕輕推向你。\n「我們可以一步一步來，你不用一個人撐著。」');
+}else await say('睡前回想今天的事情，還是覺得自己真的擔心太多，這個頻率好像不太健康，該把這個壞習慣改掉。|就算家人說沒關係；就算今天最後沒有被真的客訴\n就算阿伯其實真的沒有被撞到；就算我並沒有生病或吃壞肚子|啊，腦袋停不下來。|就算再來一次，我真的會做出別的決定嗎？\n還是，我還是會繼續下去？|看來，要失眠了呢。');
+report();
+}
+
+function report(){
+  $('app').style.display='none';$('dark').style.opacity=0;
+  const n=v=>log.filter(x=>x.c===v).length;
+  $('report').style.display='block';$('report').scrollTop=0;
+  $('report').innerHTML=`<div class="paper"><h1>日常覺察紀錄單｜今天，你走完了這一天</h1>
+<p class="stamp">非醫療診斷・僅供自我理解</p>
+<h2>各時段最高不適感</h2>${['早上','學校','下午打工','晚上'].map((t,i)=>`<div class="row"><span>${t}</span><i><b style="width:${peak[i]*25}%"></b></i>${peak[i]}/4</div>`).join('')}
+<div class="note">為了求安心而重複確認／清潔：${n(1)} 次</div>
+<div class="note g">試著忍住不執行：${n(0)} 次</div>
+<p>最終不適感：${d}/4　病識感：${insight()}%</p>
+<h2>這次的每個選擇</h2><ol>${log.map(x=>`<li>${x.t}（不適感 ${x.d}）</li>`).join('')}</ol>
+<h2>為何會停不下來？</h2><p>強迫思考是反覆闖入、讓人不安的念頭。強迫行為（清潔、檢查、排列）能短暫舒緩，卻讓大腦更相信「不做就會出事」，形成循環。</p>
+<h2>你不是愛乾淨，也不是想太多</h2><p>這些困擾常被說成太閒、神經質或個性問題，讓人感到羞愧而隱藏。</p>
+<h2>可以尋求的協助</h2><p>認知行為治療中的「暴露與反應預防（ERP）」和藥物治療都有實證支持。歡迎向精神科醫師或臨床／諮商心理師求助。</p>
+<button id="again">闔上紀錄本，重新體驗這一天</button></div>`;
+  $('again').onclick=play;
+}
+play();
+</script>
+</body>
+</html>
