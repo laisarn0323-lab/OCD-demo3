@@ -13,6 +13,8 @@ body{background:var(--bg);color:var(--ink);font:18px/1.9 "Noto Serif TC",serif;u
 .bar{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dim)}
 .bar i{flex:1;height:5px;background:#2a3234}
 .bar b{display:block;height:100%;width:0;transition:width .6s}
+#bg{height:30vh;flex:none;margin-top:8px}
+#bg svg{width:100%;height:100%;display:block}
 #scene{color:var(--dim);font-size:14px;margin-top:20px}
 #text{flex:1;display:flex;flex-direction:column;justify-content:center;white-space:pre-line;overflow:auto}
 #opts button{display:block;width:100%;margin-top:12px;padding:15px 16px;background:#1f2628;color:var(--ink);border:1px solid #3b4648;font:inherit;text-align:left;cursor:pointer}
@@ -46,6 +48,7 @@ body.open #down{transform:translateY(112%)}
 <div id="app">
 <div class="bar">病識感<i><b id="ins" style="background:var(--green)"></b></i></div>
 <div id="scene"></div>
+<div id="bg" aria-hidden="true"></div>
 <div id="text" aria-live="polite"></div>
 <div id="opts"></div>
 <div id="hint"></div>
@@ -98,15 +101,32 @@ async function judge(intro,a,b){
   list[i][1]>0?plus++:minus++;paint();
   if(list[i][2])await say(list[i][2]);
 }
+const R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+const C=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+const P=(d,f,s,w=4)=>`<path d="${d}" fill="${f||'none'}" stroke="${s||'none'}" stroke-width="${w}" stroke-linecap="round"/>`;
+const man=(x,y,f)=>C(x,y,13,f)+P(`M${x-22} ${y+56}Q${x-20} ${y+16} ${x} ${y+16}Q${x+20} ${y+16} ${x+22} ${y+56}Z`,f);
+const win=(x,sky)=>R(x,20,70,60,sky)+P(`M${x} 20h70v60h-70zM${x+35} 20v60`,0,'#d8d2c0');
+const ART={
+'起床後的早餐':R(0,0,320,180,'#59645f')+win(30,'#a9c4c6')+man(255,65,'#38433f')+R(0,120,320,60,'#8a6a4c')+`<ellipse cx="160" cy="140" rx="75" ry="20" fill="#e8e6dc"/>`+C(132,130,16,'#b8524a')+C(165,134,15,'#d99a45')+C(194,129,14,'#8aa05a'),
+'吃完早餐的廁所盥洗':R(0,0,320,180,'#7f9396')+P('M0 40h320M0 80h320M0 120h320M40 0v120M280 0v120',0,'#95a8aa',1)+R(95,12,130,95,'#cfdcdc')+`<g opacity=".45">${man(160,48,'#4d5c60')}</g>`+P('M110 25l35 40',0,'#fff',3)+R(60,125,200,55,'#e4e8e4')+`<ellipse cx="160" cy="138" rx="55" ry="10" fill="#aebfc0"/>`+P('M160 112v10M160 112h18',0,'#596366',7)+P('M230 122l22-30',0,'#4f8f8a',6),
+'到學校教室上課':R(0,0,320,180,'#8b8673')+R(55,15,210,75,'#2f4a40')+P('M80 40h70M80 55h110M80 70h50',0,'#cfd8c8',2)+man(235,50,'#3b3a36')+man(60,100,'#57564e')+man(268,108,'#57564e')+R(85,130,150,14,'#a8805a')+P('M100 144v36M220 144v36',0,'#4a4540',7)+R(178,110,20,22,'#bcd9e0')+R(115,122,34,9,'#f4f4ee'),
+'中午在學校食堂吃自助餐':R(0,0,320,180,'#9a7f60')+man(40,45,'#5b4a3c')+man(285,40,'#44382f')+man(252,52,'#6b5848')+R(0,95,320,85,'#c9c4b6')+[20,95,170,245].map((x,i)=>R(x,103,62,26,['#6f8a4a','#a5533f','#d2a24c','#e8e2cf'][i])).join('')+R(90,138,140,38,'#d9dcd8')+[0,1,2].map(i=>[0,1].map(j=>R(105+i*38,144+j*15,26,9,'#8a5a40')).join('')).join(''),
+'趕著騎車去打工':R(0,0,320,180,'#c99a70')+R(0,55,90,60,'#6d5a50')+R(240,35,80,80,'#5d4d46')+R(0,100,320,80,'#55585a')+P('M175 180Q165 130 90 105',0,'#e8d9a8',3)+man(100,75,'#2f302f')+P('M55 150Q160 122 265 150M160 137v43',0,'#1c1f20',11)+C(45,128,14,'#b8c4c6')+C(275,128,14,'#b8c4c6'),
+'手忙腳亂的打工日':R(0,0,320,180,'#6f5a4a')+[20,75,130].map(x=>R(x,15,45,30,'#e6d9bd')).join('')+man(270,55,'#3a2f29')+man(55,75,'#2f4a44')+R(0,125,320,55,'#a47d58')+[110,145,180,215].map(x=>P(`M${x} 100h24l-4 34h-16z`,'#d6b08a')+P(`M${x+13} 108l7-25`,0,'#4f8f8a',3)).join(''),
+'一天的結尾':R(0,0,320,180,'#6a5348')+`<ellipse cx="160" cy="18" rx="40" ry="14" fill="#f2cf85"/>`+man(75,65,'#4a3b4f')+man(245,62,'#34414a')+R(35,115,250,16,'#8a6648')+[90,160,230].map(x=>`<ellipse cx="${x}" cy="118" rx="24" ry="6" fill="#e8e6dc"/>`).join('')+P('M55 131v49M265 131v49',0,'#4f382a',8),
+'深夜臥室':R(0,0,320,180,'#1b2130')+win(230,'#27365a')+C(282,38,8,'#e8e4c8')+P('M0 135Q90 100 180 135T320 135V180H0Z','#353d55')+`<g transform="rotate(-8 140 100)">`+R(105,35,75,130,'#0b0d12')+R(111,43,63,112,'#cfe0ee')+[55,75,95,115,135].map(y=>P(`M118 ${y}h${y%40?48:34}`,0,'#6a7c90',5)).join('')+'</g>'+P('M215 180Q205 135 172 118',0,'#b98f76',17),
+'心理諮商室':R(0,0,320,180,'#b7a488')+win(30,'#d9e6d0')+P('M285 180v-60M285 135q-30-10-25-40M285 125q25-10 20-40',0,'#5d7a58',8)+R(170,70,85,90,'#7a8f7d')+man(212,78,'#3f4f49')+R(70,140,150,12,'#8a6648')+R(120,120,35,20,'#e8e6dc')+P('M128 120q8-20 18 0','#fff')
+};
+const draw=k=>$('bg').innerHTML=`<svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice">${ART[k]||''}</svg>`;
 async function scene(title,chapter){
   document.body.classList.remove('open');await wait(750);
-  ch=chapter;peak[ch]=Math.max(peak[ch],d);$('scene').textContent=title;$('text').textContent='';
+  ch=chapter;peak[ch]=Math.max(peak[ch],d);$('scene').textContent=title;$('text').textContent='';draw(title);
   document.body.classList.add('open');await wait(500);
 }
 
 async function play(){
 d=0;plus=0;minus=0;log=[];peak=[0,0,0,0];ch=0;paint();
-$('report').style.display='none';$('app').style.display='flex';$('scene').textContent='';$('text').textContent='再一次就好';
+$('report').style.display='none';$('app').style.display='flex';$('scene').textContent='';$('text').textContent='再一次就好';draw();
 document.body.classList.add('open');
 await ask([['閉上眼，開始','']],true);log=[];
 
@@ -181,6 +201,7 @@ await scene('一天的結尾',3);
 await say('下班回到家倒在沙發上放空，開始回想今天的各種狀況，覺得自己怎麼那麼愛亂擔心這個擔心那個。|畫面在腦袋不斷重複播放，又煩又累卻又無法停下來。這時聽到家人叫你來吃晚餐。|媽媽：今天怎麼了，臉色不太好。');
 await ask([['說','就…（說出自己今天發生的事）|媽媽：你不要想那麼多啦，那麼緊張幹嘛\n我很努力不要去想了|爸爸（已經坐在餐廳）：有時間想那個不如拿去做一些對你人生有幫助的事，太閒就會亂想啦|就已經很煩了還要被你唸，又不是我說不要想就真的可以停下來，只會在那邊出一張嘴說教，不懂就閉嘴啦。我不吃了，不用幫我留。（進房間甩門）{+}|媽媽：這孩子，真的是……'],
  ['不說','沒有啦，今天打工有點累而已|媽媽：好啦，那就等一下自己早點休息|嗯，謝謝媽媽（走去吃飯）{-}']]);
+await scene('深夜臥室',3);
 await say('晚上十點了，是屬於自己的時間\n在社群軟體上看到一篇文|「我原本以為自己只是比較龜毛而已，沒想到去看醫生確診強迫症。」|留言A: 現在是隨隨便便都有病嗎，喜歡把東西用得整齊、愛乾淨就有病，會不會太誇張\n留言B: 我朋友每次說我是不是強迫症我都把它看成一種肯定，我是不是也該去掛號|留言C: 不要想那麼多就不會確診，自己造成的\n留言D: 看到有些貼文根本不到強迫症的程度卻很愛講，每次滑到都很不爽\n留言E: @留言D 那麼敏感去用舒酸定洗澡|留言F: 自己太神經質\n留言G: 我家人就有，真的不是愛乾淨而已，很辛苦|有些留言怎麼可以把事情講的那麼簡單啊，而且疾病的討論不是應該更謹慎嗎？{+}');
 await judge('',['覺得應該繼續看看留言，知道其他人怎麼想',1,'不過，我這樣究竟是正常還是不正常呢？|如果正常的話，繼續下去也沒關係？\n可是好累啊|如果不正常的話，我又能做什麼？'],
  ['覺得問號，關掉吧',-1,'這樣就有強迫症，這個症狀還好吧，好好笑，這樣我也能說我有病啊']);
